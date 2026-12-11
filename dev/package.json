@@ -8,7 +8,7 @@
     "build": "electron-builder --win"
   },
   "build": {
-    "appId": "com.local.instagram",
+    "appId": "com.local.instagramdesktop",
     "productName": "Instagram Desktop",
     "win": {
       "target": "nsis",
