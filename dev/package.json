@@ -1,6 +1,6 @@
 {
   "name": "instagram-exe",
-  "version": "1.0.2",
+  "version": "0.1.0",
   "description": "Lightweight Instagram wrapper for Windows",
   "main": "main.js",
   "scripts": {
@@ -8,8 +8,8 @@
     "build": "electron-builder --win"
   },
   "build": {
-    "appId": "com.local.instagramdesktop",
-    "productName": "Instagram Desktop",
+    "appId": "com.local.instagramexe",
+    "productName": "InstagramExe",
     "win": {
       "target": "nsis",
       "icon": "favicon.ico",

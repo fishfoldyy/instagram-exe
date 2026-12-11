@@ -1,8 +1,31 @@
 const { app, BrowserWindow, Tray, Menu, session, nativeImage, shell } = require('electron');
 const path = require('path');
 
-app.setName('Instagram Desktop');
-app.setAppUserModelId('com.local.instagramdesktop');
+app.setName('InstagramExe');
+app.setAppUserModelId('com.local.instagramexe');
+
+const DESKTOP_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+const MOBILE_WIDTH_THRESHOLD = 600;
+let isMobileUA = false;
+let resizeTimer = null;
+
+function syncUserAgentToWindowSize() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const [width] = mainWindow.getSize();
+  const shouldBeMobile = width <= MOBILE_WIDTH_THRESHOLD;
+
+  if (shouldBeMobile !== isMobileUA) {
+    isMobileUA = shouldBeMobile;
+    const nextUA = shouldBeMobile ? MOBILE_UA : DESKTOP_UA;
+    mainWindow.webContents.setUserAgent(nextUA);
+    mainWindow.webContents.reload();
+  }
+}
 
 let mainWindow = null;
 let tray = null;
@@ -11,70 +34,6 @@ let isQuitting = false;
 const fallbackIcon = nativeImage.createFromDataURL(
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 );
-
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1100,
-    height: 800,
-    show: false,
-    icon: path.join(__dirname, 'favicon.ico'),
-    autoHideMenuBar: true,
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true
-    }
-  });
-
-  mainWindow.loadURL('https://www.instagram.com/');
-
-  mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.webContents.setZoomFactor(1);
-    mainWindow.webContents.insertCSS(`
-      ::-webkit-scrollbar {
-        width: 0px;
-        height: 0px;
-        background: transparent;
-      }
-      * {
-        scrollbar-width: none;
-      }
-    `);
-  });
-
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.maximize();
-    mainWindow.show();
-  });
-
-  mainWindow.on('page-title-updated', (e) => {
-    e.preventDefault();
-    mainWindow.setTitle('Instagram Desktop');
-  });
-
-  mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.webContents.setZoomFactor(1);
-    mainWindow.webContents.insertCSS('html, body { max-width: 100vw !important; overflow-x: hidden !important; }');
-  });
-
-  // Open external links in default browser
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    const isInstagram =
-      url.startsWith('https://www.instagram.com') || url.startsWith('https://instagram.com');
-    if (!isInstagram && (url.startsWith('https://') || url.startsWith('http://'))) {
-      shell.openExternal(url);
-      return { action: 'deny' };
-    }
-    return { action: 'allow' };
-  });
-
-  // Hide to system tray on X
-  mainWindow.on('close', (event) => {
-    if (!isQuitting) {
-      event.preventDefault();
-      mainWindow.hide();
-    }
-  });
-}
 
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -94,6 +53,63 @@ if (!gotTheLock) {
   });
 }
 
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1100,
+    height: 800,
+    show: false,
+    icon: path.join(__dirname, 'favicon.ico'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  });
+
+  mainWindow.loadURL('https://www.instagram.com/');
+
+  mainWindow.once('ready-to-show', () => {
+    // mainWindow.maximize();
+    mainWindow.show();
+  });
+
+  mainWindow.on('page-title-updated', (e) => {
+    e.preventDefault();
+    mainWindow.setTitle('InstagramExe');
+  });
+
+  mainWindow.on('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncUserAgentToWindowSize, 350);
+  });
+
+  // Open external links in your default browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      const isInstagram =
+        parsed.hostname === 'instagram.com' ||
+        parsed.hostname.endsWith('.instagram.com');
+
+      if (!isInstagram && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+        shell.openExternal(url);
+        return { action: 'deny' };
+      }
+    } catch (_) {
+      // Ignore malformed URLs
+    }
+    return { action: 'allow' };
+  });
+
+  // Hide to system tray instead of closing
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+}
+
 function createTray() {
   const iconPath = path.join(__dirname, 'favicon.ico');
   let trayIcon = nativeImage.createFromPath(iconPath);
@@ -104,14 +120,16 @@ function createTray() {
   }
 
   tray = new Tray(trayIcon);
-  tray.setToolTip('Instagram Desktop');
+  tray.setToolTip('InstagramExe');
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: 'Open Instagram',
+      label: 'Open InstagramExe',
       click: () => {
-        mainWindow.show();
-        mainWindow.focus();
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+        }
       }
     },
     {
@@ -126,6 +144,7 @@ function createTray() {
   tray.setContextMenu(contextMenu);
 
   tray.on('click', () => {
+    if (!mainWindow) return;
     if (mainWindow.isVisible()) {
       mainWindow.hide();
     } else {
@@ -136,6 +155,10 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+
+  session.defaultSession.setUserAgent(DESKTOP_UA);
+
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
     const allowed = ['notifications', 'media'];
     callback(allowed.includes(permission));
