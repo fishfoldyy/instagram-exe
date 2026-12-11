@@ -1,0 +1,26 @@
+{
+  "name": "instagram-exe",
+  "version": "1.0.1",
+  "description": "Lightweight Instagram wrapper for Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.local.instagram",
+    "productName": "Instagram Desktop",
+    "win": {
+      "target": "nsis",
+      "icon": "favicon.ico",
+      "artifactName": "InstagramExeInstaller-${version}.${ext}"
+    },
+    "directories": {
+      "output": "../dist"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}
